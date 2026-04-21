@@ -230,6 +230,326 @@
     };
   }
 
+  // --------- Menu controller navigation ---------
+  const MENU_NAV_STICK_DEADZONE = 0.55;
+  const MENU_NAV_INITIAL_MS = 210;
+  const MENU_NAV_REPEAT_MS = 120;
+  const menuPadState = {
+    focusedEl: null,
+    holdDir: "",
+    nextMoveAt: 0,
+    lastScreenKey: "",
+    prevButtons: Object.create(null)
+  };
+
+  function isGameScreenActive() {
+    const gameScreen = document.getElementById("game-screen");
+    return !!(gameScreen && gameScreen.classList.contains("active"));
+  }
+
+  function isVisibleInteractable(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.disabled) return false;
+    const style = window.getComputedStyle(el);
+    if (!style || style.display === "none" || style.visibility === "hidden" || style.pointerEvents === "none") {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function getActiveMenuRoot() {
+    const confirm = document.querySelector(".confirm-overlay.active");
+    if (confirm) return confirm;
+    return document.querySelector(".screen.active");
+  }
+
+  function getMenuScreenKey() {
+    const root = getActiveMenuRoot();
+    return root ? (root.id || root.className || "menu") : "menu";
+  }
+
+  function getMenuCandidates() {
+    const root = getActiveMenuRoot();
+    if (!root) return [];
+
+    const nodes = root.querySelectorAll("button, input, .skin-card");
+    const out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!isVisibleInteractable(el)) continue;
+      if (el.tagName === "INPUT" && String(el.type || "").toLowerCase() === "hidden") continue;
+      out.push(el);
+    }
+
+    out.sort((a, b) => {
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      const dy = ra.top - rb.top;
+      if (Math.abs(dy) > 18) return dy;
+      return ra.left - rb.left;
+    });
+
+    return out;
+  }
+
+  function clearMenuFocus() {
+    if (menuPadState.focusedEl && menuPadState.focusedEl.classList) {
+      menuPadState.focusedEl.classList.remove("gp-focus");
+    }
+    menuPadState.focusedEl = null;
+  }
+
+  function setMenuFocus(el) {
+    if (!el || !isVisibleInteractable(el)) {
+      clearMenuFocus();
+      return;
+    }
+    if (menuPadState.focusedEl === el) return;
+    if (menuPadState.focusedEl && menuPadState.focusedEl.classList) {
+      menuPadState.focusedEl.classList.remove("gp-focus");
+    }
+    menuPadState.focusedEl = el;
+    if (el.classList) el.classList.add("gp-focus");
+  }
+
+  function centerOf(el) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function pickDirectionalCandidate(items, current, dir) {
+    if (!items.length) return null;
+    if (!current || items.indexOf(current) === -1) return items[0];
+
+    const from = centerOf(current);
+    let best = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+
+    for (let i = 0; i < items.length; i++) {
+      const candidate = items[i];
+      if (candidate === current) continue;
+      const to = centerOf(candidate);
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+
+      let primary = 0;
+      let secondary = 0;
+      if (dir === "up") {
+        if (dy >= -8) continue;
+        primary = -dy;
+        secondary = Math.abs(dx);
+      } else if (dir === "down") {
+        if (dy <= 8) continue;
+        primary = dy;
+        secondary = Math.abs(dx);
+      } else if (dir === "left") {
+        if (dx >= -8) continue;
+        primary = -dx;
+        secondary = Math.abs(dy);
+      } else if (dir === "right") {
+        if (dx <= 8) continue;
+        primary = dx;
+        secondary = Math.abs(dy);
+      } else {
+        continue;
+      }
+
+      const score = primary * 1000 + secondary;
+      if (score < bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+
+    if (best) return best;
+    if (dir === "up" || dir === "left") return items[items.length - 1];
+    return items[0];
+  }
+
+  function moveMenuFocus(dir) {
+    const items = getMenuCandidates();
+    if (!items.length) {
+      clearMenuFocus();
+      return;
+    }
+
+    if (!menuPadState.focusedEl || !isVisibleInteractable(menuPadState.focusedEl)) {
+      setMenuFocus(items[0]);
+      return;
+    }
+
+    const next = pickDirectionalCandidate(items, menuPadState.focusedEl, dir);
+    if (next) setMenuFocus(next);
+  }
+
+  function activateFocusedItem() {
+    const items = getMenuCandidates();
+    if (!items.length) return;
+
+    if (!menuPadState.focusedEl || !isVisibleInteractable(menuPadState.focusedEl)) {
+      setMenuFocus(items[0]);
+      return;
+    }
+
+    const el = menuPadState.focusedEl;
+    if (el.tagName === "INPUT") {
+      try { el.focus(); } catch (_) {}
+      return;
+    }
+    if (typeof el.click === "function") el.click();
+  }
+
+  function triggerMenuBack() {
+    const cancelBuyBtn = document.getElementById("cancel-buy");
+    if (cancelBuyBtn && isVisibleInteractable(cancelBuyBtn)) {
+      cancelBuyBtn.click();
+      return;
+    }
+
+    const active = document.querySelector(".screen.active");
+    if (!active) return;
+
+    if (active.id === "leaderboard") {
+      const btn = document.getElementById("close-leaderboard-btn");
+      if (btn && isVisibleInteractable(btn)) btn.click();
+      return;
+    }
+
+    if (active.id === "multiplayer-screen") {
+      const btn = document.getElementById("close-multiplayer-btn");
+      if (btn && isVisibleInteractable(btn)) btn.click();
+      return;
+    }
+
+    if (active.id === "achievements-screen") {
+      const btn = document.getElementById("close-achievements-btn");
+      if (btn && isVisibleInteractable(btn)) btn.click();
+      return;
+    }
+
+    if (active.id === "shop-screen") {
+      const btn = document.getElementById("close-shop-btn");
+      if (btn && isVisibleInteractable(btn)) btn.click();
+      return;
+    }
+
+    if (active.id === "gameover-screen") {
+      const btn = document.getElementById("quit-btn");
+      if (btn && isVisibleInteractable(btn)) btn.click();
+      return;
+    }
+
+    if (active.id === "character-screen") {
+      baseShowScreen("title");
+    }
+  }
+
+  function getConnectedMenuPad() {
+    if (!navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    if (!pads) return null;
+    for (let i = 0; i < pads.length; i++) {
+      if (pads[i] && pads[i].connected) return pads[i];
+    }
+    return null;
+  }
+
+  function buttonPressed(pad, idx) {
+    if (!pad || !pad.buttons || !pad.buttons[idx]) return false;
+    const b = pad.buttons[idx];
+    return !!(b.pressed || (typeof b.value === "number" && b.value >= 0.6));
+  }
+
+  function buttonEdge(pad, idx) {
+    const now = buttonPressed(pad, idx);
+    const prev = !!menuPadState.prevButtons[idx];
+    menuPadState.prevButtons[idx] = now;
+    return now && !prev;
+  }
+
+  function clearPadEdges() {
+    menuPadState.prevButtons = Object.create(null);
+  }
+
+  function readMenuDirection(pad) {
+    if (!pad) return "";
+    if (buttonPressed(pad, 12)) return "up";
+    if (buttonPressed(pad, 13)) return "down";
+    if (buttonPressed(pad, 14)) return "left";
+    if (buttonPressed(pad, 15)) return "right";
+
+    const axX = Number(pad.axes && pad.axes[0]) || 0;
+    const axY = Number(pad.axes && pad.axes[1]) || 0;
+    if (Math.abs(axX) < MENU_NAV_STICK_DEADZONE && Math.abs(axY) < MENU_NAV_STICK_DEADZONE) return "";
+    if (Math.abs(axX) > Math.abs(axY)) return axX < 0 ? "left" : "right";
+    return axY < 0 ? "up" : "down";
+  }
+
+  function updateMenuControllerNavigation() {
+    const inGame = isGameScreenActive();
+    const pad = getConnectedMenuPad();
+    const screenKey = getMenuScreenKey();
+
+    if (screenKey !== menuPadState.lastScreenKey) {
+      menuPadState.lastScreenKey = screenKey;
+      menuPadState.holdDir = "";
+      menuPadState.nextMoveAt = 0;
+      clearMenuFocus();
+    }
+
+    if (inGame || !pad) {
+      menuPadState.holdDir = "";
+      menuPadState.nextMoveAt = 0;
+      clearPadEdges();
+      requestAnimationFrame(updateMenuControllerNavigation);
+      return;
+    }
+
+    const items = getMenuCandidates();
+    if (!items.length) {
+      clearMenuFocus();
+    } else if (!menuPadState.focusedEl || !isVisibleInteractable(menuPadState.focusedEl)) {
+      setMenuFocus(items[0]);
+    }
+
+    const dir = readMenuDirection(pad);
+    const now = Date.now();
+    if (!dir) {
+      menuPadState.holdDir = "";
+      menuPadState.nextMoveAt = 0;
+    } else if (menuPadState.holdDir !== dir) {
+      moveMenuFocus(dir);
+      menuPadState.holdDir = dir;
+      menuPadState.nextMoveAt = now + MENU_NAV_INITIAL_MS;
+    } else if (now >= menuPadState.nextMoveAt) {
+      moveMenuFocus(dir);
+      menuPadState.nextMoveAt = now + MENU_NAV_REPEAT_MS;
+    }
+
+    const activatePressed =
+      buttonEdge(pad, 0) || // A / Cross
+      buttonEdge(pad, 2) || // X / Square
+      buttonEdge(pad, 7) || // RT / R2
+      buttonEdge(pad, 9);   // Start / Options
+    if (activatePressed) activateFocusedItem();
+
+    const backPressed = buttonEdge(pad, 1) || buttonEdge(pad, 8); // B / Circle, Back / Share
+    if (backPressed) triggerMenuBack();
+
+    requestAnimationFrame(updateMenuControllerNavigation);
+  }
+
+  document.addEventListener("pointerdown", e => {
+    const root = getActiveMenuRoot();
+    if (!root || isGameScreenActive()) return;
+    const target = e.target && e.target.closest ? e.target.closest("button, input, .skin-card") : null;
+    if (!target || !root.contains(target) || !isVisibleInteractable(target)) return;
+    setMenuFocus(target);
+  });
+
+  requestAnimationFrame(updateMenuControllerNavigation);
+
   // --------- Patch showScreen so preview stays correct ---------
   window.showScreen = function patchedShowScreen(name) {
     baseShowScreen(name);

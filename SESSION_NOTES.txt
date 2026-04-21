@@ -147,3 +147,12 @@ Update: 2026-04-21 (Low-Latency Multiplayer Tuning Pass)
   - Compact/full snapshots now include player `vx`/`vy`.
   - Incoming player patches sanitize numbers and clamp bullet payload size.
   - WebSocket transport sets `setNoDelay(true)` and disables per-message deflate for lower latency overhead.
+
+Update: 2026-04-21 (Controller Navigation Across Menus)
+- Added menu-level controller navigation in `src/scenes.js` (separate from gameplay controls).
+- Supports title/character/multiplayer/leaderboard/achievements/shop/gameover UI navigation.
+- Directional navigation: D-pad or left stick.
+- Confirm actions: A/Cross, X/Square, RT/R2, or Start/Options.
+- Back actions: B/Circle or Back/Share.
+- Added smart "back" behavior for close buttons and shop confirm cancel flow.
+- Added controller focus highlight class `.gp-focus` in `styles.css`.
