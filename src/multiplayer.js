@@ -28,7 +28,7 @@
   const MAX_PLAYERS = 4;
   const STORAGE_KEY = "miniAsteroidsPlayerId";
   const WS_OVERRIDE_STORAGE_KEY = "miniAsteroidsMpWsUrl";
-  const REMOTE_FALLBACK_WS_URL = sanitizeWsUrl(window.MP_WS_URL || "");
+  const REMOTE_FALLBACK_WS_URL = "wss://miniasteroids.onrender.com";
   const SAME_ORIGIN_WS_URL = (
     window.location && window.location.host
       ? `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`
