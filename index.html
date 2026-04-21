@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Mini Asteroids</title>
+  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:,">
+</head>
+
+<body>
+
+  <!-- TITLE SCREEN -->
+  <div id="title-screen" class="screen active">
+  
+  <!-- Background Canvas -->
+  <canvas id="title-bg"></canvas>
+
+  <div class="title-content">
+    <h1 class="game-title">
+    <span class="title-text">Mini Asteroids</span>
+  </h1>
+    <button id="start-btn" class="cartoon-btn">Play</button>
+  </div>
+  </div>
+
+  <!-- CHARACTER SELECT -->
+  <div id="character-screen" class="screen">
+    <button id="open-achievements-btn" style="position:absolute;top:10px;right:10px;">🏆</button>
+    <button id="open-leaderboard-btn" style="position:absolute;top:10px;left:10px;">🏅</button>
+    <button id="open-multiplayer-btn" style="position:absolute;top:10px;left:108px;">MP</button>
+    <h2>Select Your Ship</h2>
+
+    <div id="ship-select">
+      <button id="ship-left">⬅</button>
+      <canvas id="ship-preview" width="160" height="160"></canvas>
+      <button id="ship-right">➡</button>
+    </div>
+
+    <button id="open-shop-btn">Skins</button>
+    <button id="character-play-btn">Start Game</button>
+  </div>
+
+
+  <!-- MULTIPLAYER -->
+  <div id="multiplayer-screen" class="screen">
+    <h2>Multiplayer Lobby</h2>
+    <div id="mp-status" style="margin-bottom:10px;min-height:24px;">Create or join a room.</div>
+    <div id="mp-room-actions" style="display:flex;flex-direction:column;gap:10px;align-items:center;max-width:320px;margin:0 auto 16px;">
+      <button id="mp-search-btn">Quick Match</button>
+      <button id="mp-private-btn">Private Match</button>
+      <div id="mp-private-controls" style="display:none;width:100%;max-width:320px;flex-direction:column;gap:10px;align-items:center;">
+        <button id="mp-create-btn">Create Private Match</button>
+        <input
+          id="mp-room-code-input"
+          type="text"
+          maxlength="6"
+          placeholder="Room Code"
+          style="padding:10px;font-size:16px;text-align:center;text-transform:uppercase;"
+        />
+        <button id="mp-join-btn">Join Private Match</button>
+      </div>
+    </div>
+    <div id="mp-room-panel" style="display:none;max-width:360px;margin:0 auto;">
+      <div id="mp-room-code" style="margin-bottom:8px;"></div>
+      <div id="mp-player-count" style="margin-bottom:8px;"></div>
+      <div id="mp-player-list" style="margin-bottom:14px;"></div>
+      <button id="mp-ready-btn">Ready Up</button>
+      <button id="mp-start-btn" style="display:none;">Start Match</button>
+      <button id="mp-leave-btn">Leave Match</button>
+    </div>
+    <button id="close-multiplayer-btn">Back</button>
+  </div>
+
+  <!-- ACHIEVEMENTS SCREEN -->
+  <div id="achievements-screen" class="screen">
+    <h2>Achievements</h2>
+    
+    <div id="achievement-progress" style="margin-bottom:12px; opacity:0.85;"></div>
+    <div id="achievements-list"></div>
+
+    <button id="close-achievements-btn">Back</button>
+  </div>
+
+  <!-- LEADERBOARD SCREEN -->
+  <div id="leaderboard" class="screen">
+    <h2>Top 15 Players</h2>
+
+    <div id="leaderboard-list"></div>
+
+    <button id="close-leaderboard-btn">Back</button>
+  </div>
+
+  <!-- SKINS SHOP -->
+  <div id="shop-screen" class="screen">
+    <h2>Ship Skins</h2>
+    <div id="shop-coins">Coins: 0</div>
+    <div id="skins-grid"></div>
+    <button id="close-shop-btn">Back</button>
+  </div>
+
+  <!-- GAME -->
+  <div id="game-screen" class="screen">
+    <div id="hud">
+      <div id="lives">❤️❤️❤️❤️</div>
+      <div id="score">Score: 0</div>
+      <div id="wave">Wave 1</div>
+
+      <!-- XP TEXT + BAR -->
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+        <div id="xp">Lv 1 — XP 0/100</div>
+        <div id="xp-bar"><div id="xp-fill"></div></div>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+    <div id="mp-scoreboard" style="display:none;position:absolute;bottom:12px;left:12px;right:12px;max-width:420px;padding:10px 12px;border:2px solid rgba(255,255,255,0.25);background:rgba(6,10,20,0.72);border-radius:10px;font-size:12px;text-align:left;backdrop-filter:blur(4px);"></div>
+    <div id="controller-status" style="display:none;position:absolute;top:54px;right:12px;max-width:260px;padding:6px 10px;border:1px solid rgba(255,255,255,0.25);background:rgba(6,10,20,0.64);border-radius:8px;font-size:12px;text-align:right;backdrop-filter:blur(4px);"></div>
+  </div>
+
+  <!-- MOBILE CONTROLS -->
+  <div id="mobile-controls">
+    <div id="joystick"><div id="stick"></div></div>
+    <button id="fire-btn">🔥</button>
+  </div>
+
+  <!-- GAME OVER -->
+<div id="gameover-screen" class="screen overlay">
+  <h2>Game Over</h2>
+
+  <div id="score-summary" style="margin-bottom:15px;"></div>
+
+  <div id="name-entry-wrapper" style="display:none;">
+    <input 
+      id="player-name-input" 
+      type="text" 
+      placeholder="Enter Name (3–12 chars)"
+      maxlength="12"
+      style="padding:10px;font-size:16px;text-align:center;"
+    />
+    <div id="name-error" style="color:red;font-size:14px;margin-top:6px;"></div>
+    <button id="submit-score-btn">Submit Score</button>
+  </div>
+
+  <button id="retry-btn">Retry</button>
+  <button id="quit-btn">Quit</button>
+</div>
+
+  <!-- ACHIEVEMENT TOAST -->
+  <div id="achievement-toast">
+    <div id="achievement-title"></div>
+    <div id="achievement-desc"></div>
+  </div>
+
+  <!-- IMPORTANT: achievements BEFORE skins/exp, scenes AFTER game -->
+  <script type="module" src="src/main.js"></script>
+  <script src="src/ships.js"></script>
+  <script src="src/achievements.js"></script>
+  <script src="src/skins.js"></script>
+  <script src="src/enemy.js"></script>
+  <script src="src/waves.js"></script>
+  <script src="src/exp.js"></script>
+  <!-- Firebase CDN (COMPAT VERSION) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="src/firebase.js"></script>
+  <script src="src/multiplayer.js"></script>
+  <script src="src/leaderboardSystem.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/scenes.js"></script>
+  <script src="src/shop.js"></script>
+  <script src="src/title-bg.js"></script>
+</body>
+</html>
+
+
+
+
+

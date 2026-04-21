@@ -1,0 +1,795 @@
+/* ========================================= */
+/* MINI ASTEROIDS – V1.5 CANNABIS EDITION   */
+/* ========================================= */
+
+:root {
+  --leaf-neon: #39ff14;
+  --leaf-dark: #0f3d0f;
+  --leaf-mid: #1f7a1f;
+  --leaf-glow: rgba(57,255,20,0.6);
+
+  --gold: gold;
+  --silver: silver;
+  --bronze: #cd7f32;
+
+  --bg-black: #000;
+  --panel-dark: #0c0c0c;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-black);
+  color: var(--leaf-neon);
+  text-align: center;
+  overflow: hidden;
+}
+
+/* ===== SCREENS ===== */
+.screen {
+  display: none;
+  height: 100vh;
+  width: 100vw;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.screen.active {
+  display: flex;
+}
+
+.overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: rgba(0,0,0,0.9);
+}
+
+/* ========================================= */
+/* UNIVERSAL LEAF BUTTON SYSTEM              */
+/* ========================================= */
+
+button {
+  padding: 14px 28px;
+  margin: 10px;
+  font-size: 18px;
+  font-weight: bold;
+  border-radius: 14px;
+  border: 2px solid var(--leaf-neon);
+  background: linear-gradient(180deg, var(--leaf-mid), var(--leaf-dark));
+  color: white;
+  cursor: pointer;
+  box-shadow:
+    0 0 10px var(--leaf-glow),
+    0 6px 0 #063306;
+  transition: all 0.15s ease;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 18px var(--leaf-glow),
+    0 8px 0 #063306;
+}
+
+button:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 0 8px var(--leaf-glow),
+    0 2px 0 #063306;
+}
+
+/* ===== CHARACTER SELECT ===== */
+#ship-select {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 24px 0;
+}
+
+#ship-preview {
+  background: var(--bg-black);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 10px var(--gold),
+  0 0 20px rgba(255,215,0,0.4);
+}
+
+#ship-left,
+#ship-right {
+  font-size: 28px;
+  padding: 10px 18px;
+}
+
+/* ===== GAME ===== */
+canvas {
+  background: var(--bg-black);
+  border: 2px solid var(--leaf-neon);
+  box-shadow: 0 0 10px var(--leaf-glow);
+}
+
+/* ===== HUD ===== */
+#hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  font-size: 18px;
+  color: white;
+  text-shadow: 0 0 6px rgba(255,255,255,0.3);
+}
+
+#lives { color: red; }
+#wave { color: gold; }
+#xp { font-size: 14px; opacity: 0.85; }
+
+/* ===== MOBILE CONTROLS ===== */
+#mobile-controls {
+  position: absolute;
+  bottom: 12px;
+  width: 100%;
+  display: none;
+  justify-content: space-between;
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+#joystick {
+  width: 145px;
+  height: 145px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.043);
+  border: 2px solid var(--leaf-neon);
+  box-shadow: color gray(57,255,20,0.6);
+  position: relative;
+  pointer-events: auto;
+}
+
+#stick {
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(circle at 30% 30%, #ff4d4d, #b30000);
+  border-radius: 50%;
+  position: absolute;
+  top: 42px;
+  left: 42px;
+
+  /* OPTIONAL glow */
+  box-shadow: 0 0 8px rgba(255, 0, 0, 0.6);
+}
+
+#fire-btn {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  font-size: 26px;
+
+  background: radial-gradient(circle at 30% 30%, #ff5a5a, #8b0000);
+
+  /* 🔴 Red action border */
+  border: 2px solid #ff2a2a;
+
+  box-shadow:
+    0 0 14px rgba(255, 0, 0, 0.7),
+    0 0 28px rgba(255, 0, 0, 0.5);
+
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ===== DESKTOP SHOP FIX ===== */
+#shop-screen {
+  justify-content: flex-start;
+  padding-top: 40px;
+}
+
+/* ========================================= */
+/* ACHIEVEMENT TOAST – TOP RIGHT DOCKED     */
+/* ========================================= */
+
+#achievement-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  transform: translateY(-20px);
+  background: var(--panel-dark);
+  border: 2px solid var(--gold);
+  color: white;
+  padding: 14px 18px;
+  min-width: 240px;
+  max-width: 320px;
+  text-align: left;
+  box-shadow: 0 0 14px var(--gold);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s ease;
+  z-index: 9999;
+}
+
+#achievement-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+#achievement-title {
+  font-weight: bold;
+  color: var(--gold);
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+#achievement-desc {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+/* ========================================= */
+/* ACHIEVEMENT TOAST TIERS                  */
+/* ========================================= */
+
+#achievement-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #111;
+  color: white;
+  opacity: 0;
+  transform: translateX(30px);
+  transition: all 0.3s ease;
+  z-index: 999;
+  min-width: 220px;
+}
+
+#achievement-toast.show {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Bronze */
+#achievement-toast.toast-bronze {
+  border: 2px solid var(--bronze);
+  box-shadow: 0 0 12px var(--bronze);
+}
+
+/* Silver */
+#achievement-toast.toast-silver {
+  border: 2px solid var(--silver);
+  box-shadow: 0 0 14px var(--silver);
+}
+
+/* Gold */
+#achievement-toast.toast-gold {
+  border: 2px solid var(--gold);
+  box-shadow:
+    0 0 14px var(--gold),
+    0 0 28px rgba(255,215,0,0.6);
+}
+
+/* ========================================= */
+/* SHOP – UPDATED GRID SYSTEM               */
+/* ========================================= */
+
+#shop-screen {
+  padding: 16px;
+  height: 100vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+#shop-coins {
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+/* DESKTOP = 6 COLUMNS */
+#skins-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 18px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 10px;
+  overflow: visible;
+}
+
+.skin-card {
+  border: 2px solid var(--leaf-neon);
+  background: var(--panel-dark);
+  padding: 18px 12px;
+  cursor: pointer;
+  transition: 0.15s ease;
+  color: white;
+  text-align: center;
+}
+
+.skin-card:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 12px var(--leaf-glow);
+}
+
+.skin-card.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+
+.skin-preview {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 10px;
+}
+
+/* ===== XP BAR ===== */
+#xp-bar {
+  width: 140px;
+  height: 8px;
+  background: rgba(255,255,255,0.15);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+#xp-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg,var(--leaf-neon),var(--leaf-mid));
+  box-shadow: 0 0 8px var(--leaf-glow);
+  transition: width 0.25s ease;
+  border-radius: 6px;
+}
+
+/* ========================================= */
+/* CHARACTER SELECT HEADER POLISH           */
+/* ========================================= */
+
+#character-screen h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 44px;
+  letter-spacing: 2px;
+  color: var(--leaf-neon);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 12px var(--leaf-glow),
+    0 0 24px rgba(57,255,20,0.4);
+}
+
+@media (max-width: 768px) {
+  #character-screen h2 {
+    font-size: 34px;
+  }
+}
+
+/* ===== LEADERBOARD ===== */
+#leaderboard-list {
+  width: 90%;
+  max-width: 500px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.leaderboard-row {
+  display: flex;
+  justify-content: space-between;
+  border: 2px solid var(--leaf-neon);
+  background: var(--panel-dark);
+  padding: 10px;
+  box-shadow: 0 0 6px var(--leaf-glow);
+  color: white;
+}
+
+.leaderboard-row.current-player {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+
+.leaderboard-row:nth-child(1) { border-color: var(--gold); }
+.leaderboard-row:nth-child(2) { border-color: var(--silver); }
+.leaderboard-row:nth-child(3) { border-color: var(--bronze); }
+
+/* ========================================= */
+/* LEADERBOARD TITLE POLISH                  */
+/* ========================================= */
+
+#leaderboard h2 {
+  color: var(--gold);
+  text-shadow:
+    0 0 8px var(--gold),
+    0 0 16px rgba(255,215,0,0.6);
+}
+
+/* Optional: subtle gold underline glow */
+#leaderboard h2::after {
+  content: "";
+  display: block;
+  width: 180px;
+  height: 3px;
+  margin: 8px auto 0;
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+  border-radius: 4px;
+}
+
+/* ========================================= */
+/* GAME OVER SCREEN                          */
+/* ========================================= */
+
+#gameover-screen {
+  color: white;
+}
+
+/* "Your Score" area */
+#score-summary {
+  color: white;
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+
+/* Game Over title */
+#gameover-screen h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 44px;
+  letter-spacing: 2px;
+  color: var(--leaf-neon);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 12px var(--leaf-glow),
+    0 0 24px rgba(57,255,20,0.4);
+}
+
+/* ========================================= */
+/* ACHIEVEMENTS SCREEN TITLE                 */
+/* ========================================= */
+
+#achievements-screen {
+  color: white;
+}
+
+#achievements-screen h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 44px;
+  letter-spacing: 2px;
+  color: var(--leaf-neon);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 12px var(--leaf-glow),
+    0 0 24px rgba(57,255,20,0.4);
+}
+
+#achievements-list {
+  width: 90%;
+  max-width: 500px;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 20px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.achievement-card {
+  border: 2px solid var(--leaf-neon);
+  background: var(--panel-dark);
+  padding: 12px;
+  opacity: 0.6;
+  color: white;
+}
+
+.achievement-card.unlocked {
+  opacity: 1;
+  border-color: var(--gold);
+  box-shadow: 0 0 8px var(--gold);
+}
+
+/* ========================================= */
+/* ACHIEVEMENT TIERS SYSTEM                 */
+/* ========================================= */
+
+/* Base locked look */
+.achievement-card {
+  opacity: 0.6;
+  transition: all 0.25s ease;
+}
+
+/* ========================= */
+/* 🥉 BRONZE */
+/* ========================= */
+
+.achievement-card.tier-bronze {
+  border-color: #5a3a1e;
+}
+
+.achievement-card.tier-bronze.unlocked {
+  border-color: var(--bronze);
+  box-shadow: 0 0 10px var(--bronze);
+  opacity: 1;
+}
+
+/* ========================= */
+/* 🥈 SILVER */
+/* ========================= */
+
+.achievement-card.tier-silver {
+  border-color: #444;
+}
+
+.achievement-card.tier-silver.unlocked {
+  border-color: var(--silver);
+  box-shadow: 0 0 12px var(--silver);
+  opacity: 1;
+}
+
+/* ========================= */
+/* 🥇 GOLD */
+/* ========================= */
+
+.achievement-card.tier-gold {
+  border-color: #5a4a00;
+}
+
+.achievement-card.tier-gold.unlocked {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 10px var(--gold),
+    0 0 20px rgba(255,215,0,0.6);
+  opacity: 1;
+}
+
+/* ========================================= */
+/* SHOP SCREEN POLISH                       */
+/* ========================================= */
+
+/* Match Game Over / Achievements header */
+#shop-screen h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 44px;
+  letter-spacing: 2px;
+  color: var(--leaf-neon);
+  text-transform: uppercase;
+  text-shadow:
+    0 0 12px var(--leaf-glow),
+    0 0 24px rgba(57,255,20,0.4);
+}
+
+/* Coins text white (clean override) */
+#shop-coins {
+  color: white;
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+
+/* ===== TITLE SCREEN ===== */
+#title-screen {
+  position: relative;
+  overflow: hidden;
+}
+
+#title-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+}
+
+.title-content {
+  position: fixed;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.game-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.title-text {
+  font-family: 'Luckiest Guy', cursive;
+  font-size: clamp(42px,6vw,72px);
+  letter-spacing: 2px;
+  color: var(--leaf-neon);
+  text-shadow:
+    -3px -3px 0 #111,
+     3px -3px 0 #111,
+    -3px  3px 0 #111,
+     3px  3px 0 #111,
+     0 0 20px var(--leaf-glow);
+}
+
+.emoji {
+  font-size: clamp(36px,5vw,60px);
+  filter: drop-shadow(0 0 10px var(--leaf-glow));
+}
+
+/* ===== MOBILE FIXES ===== */
+@media (max-width: 768px) {
+
+  #game-screen {
+    justify-content: flex-start;
+    padding-top: 12px;
+  }
+
+  canvas {
+    margin-top: 60px;
+    width: 96vw;
+    height: 58vh;
+  }
+
+  #ship-preview {
+    width: 140px;
+    height: 140px;
+  }
+
+  #ship-left,
+  #ship-right {
+    font-size: 24px;
+  }
+
+  #xp-bar {
+    width: 120px;
+    height: 7px;
+  }
+
+  #title-bg {
+    transform: translateY(-60px);
+  }
+
+  #shop-screen h2 {
+    font-size: 34px;
+ }
+
+  /* ===== ACHIEVEMENTS MOBILE FIT FIX ===== */
+
+  #achievements-screen {
+    justify-content: flex-start;
+    padding-top: 20px;
+ }
+
+  #achievements-screen h2 {
+   font-size: 34px;
+   margin-bottom: 8px;
+ }
+
+  #achievements-screen p {
+   margin-bottom: 12px;
+   font-size: 16px;
+ }
+
+  #achievements-list {
+   max-height: 55vh;
+  }
+
+  /* MOBILE = 2 COLUMNS */
+  #skins-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+@media (max-width: 768px) {
+
+  #shop-screen {
+    justify-content: flex-start;
+    padding-top: 40px;
+  }
+}
+
+/* Raise panel buttons */
+#close-achievements-btn,
+#close-leaderboard-btn,
+#close-shop-btn {
+  margin-top: 20px;
+  margin-bottom: 80px;
+}
+
+@media (max-width: 768px) {
+  #close-achievements-btn,
+  #close-leaderboard-btn,
+  #close-shop-btn {
+    margin-bottom: 120px;
+  }
+}
+
+
+/* ========================================= */
+/* MINIMAL CONFIRM MODAL PATCH (ONLY CHANGE) */
+/* ========================================= */
+/* This only applies if your confirm modal uses these common ids/classes. */
+
+/* Modal container border match */
+.confirm-modal,
+#confirm-modal,
+#confirm-popup,
+#buy-confirm,
+#buy-confirm-modal,
+#confirm-buy-wrapper {
+  border: 2px solid var(--leaf-neon) !important;
+  box-shadow: 0 0 12px var(--leaf-glow) !important;
+  color: white !important;
+}
+
+/* Force white text inside confirm modal */
+.confirm-modal *,
+#confirm-modal *,
+#confirm-popup *,
+#buy-confirm *,
+#buy-confirm-modal *,
+#confirm-buy-wrapper * {
+  color: white !important;
+}
+
+/* Confirm buttons border + text to match (keep your layout unchanged) */
+#confirm-buy,
+#cancel-buy,
+#confirm-btn,
+#cancel-btn {
+  border-color: var(--leaf-neon) !important;
+  color: white !important;
+}
+
+/* ========================================= */
+/* CONFIRM MODAL PRODUCTION POLISH          */
+/* ========================================= */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.confirm-overlay.active {
+  display: flex;
+}
+
+.confirm-modal {
+  border: 2px solid var(--leaf-neon);
+  background: var(--panel-dark);
+  padding: 24px 28px;
+  color: white;
+  text-align: center;
+  box-shadow: 0 0 20px var(--leaf-glow);
+  animation: confirmPop 0.25s ease;
+}
+
+.confirm-text {
+  margin-bottom: 16px;
+  color: white;
+}
+
+@keyframes confirmPop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

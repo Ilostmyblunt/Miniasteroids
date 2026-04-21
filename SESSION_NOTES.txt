@@ -1,0 +1,133 @@
+﻿Mini Asteroids Session Notes
+Date: 2026-03-04
+
+Project Path
+C:\Users\jongu\OneDrive\Desktop\Mini Asteroids
+
+Backup Created
+C:\Users\jongu\OneDrive\Desktop\Mini Asteroids BACKUP 20260304-130549
+
+What Was Added
+1. Multiplayer lobby button on character select.
+2. Multiplayer lobby screen for create/join/ready/start.
+3. Firestore-backed room system for up to 4 players.
+4. First-pass FFA gameplay sync.
+5. Remote player rendering.
+6. Remote bullet rendering.
+7. Host-side hit arbitration (host acts as referee).
+8. Respawns with temporary invulnerability.
+9. Match win conditions:
+   - First to 10 kills
+   - 3 minute round timer
+10. In-match scoreboard panel.
+11. Match-end summary shown through the existing game-over overlay.
+12. Host handoff when host leaves.
+
+Main Files Changed
+- index.html
+- src/main.js
+- src/scenes.js
+- src/game.js
+- src/multiplayer.js
+
+Current Multiplayer Model
+- Firestore-backed browser multiplayer.
+- Host-authoritative, not server-authoritative.
+- Better than pure client authority, but host can still cheat.
+- Intended for prototype / local / casual testing, not production netcode.
+
+What To Test On Two Devices
+1. Create room on device A.
+2. Join room on device B using room code.
+3. Ready both players.
+4. Start match from host.
+5. Verify both players can move and see each other.
+6. Verify both players see each other's bullets.
+7. Verify hits reduce lives.
+8. Verify death triggers respawn after delay.
+9. Verify kills increment on scoreboard.
+10. Verify match ends at 10 kills or when timer expires.
+11. Verify winner shows on end screen.
+12. Verify if host leaves, next player becomes host.
+
+Known Risks / Rough Edges
+- Firestore sync may feel jittery.
+- No interpolation yet.
+- Host can cheat.
+- Runtime multiplayer behavior has not been fully live-tested in this terminal session.
+
+Good Next Steps If Something Breaks
+1. Check browser console on both devices for Firebase / JS errors.
+2. Confirm both devices are loading the same project build/files.
+3. Reopen this project and continue from these notes.
+
+How To Resume With Codex
+Open PowerShell, relaunch Codex the same way you originally started it, then mention this file and this project path.
+Example info to provide:
+- Project: C:\Users\jongu\OneDrive\Desktop\Mini Asteroids
+- Notes file: C:\Users\jongu\OneDrive\Desktop\Mini Asteroids\SESSION_NOTES.txt
+
+Update: 2026-03-05 (Host Death Fix)
+- Fixed a multiplayer authority race in `src/game.js`.
+- `syncMultiplayerState()` no longer publishes `lives` and `score` every frame.
+- Reason: local client writes were overwriting host-authoritative hit/death updates before snapshot reconciliation.
+- Expected result: host player can now be killed by remote players correctly, same as other players.
+- Re-test: in a 2-player match, have the non-host kill the host and confirm host lives decrement, death triggers, and respawn timer runs.
+
+Update: 2026-03-05 (Corner Spawn Fix)
+- Fixed multiplayer spawn assignment/timing in `src/multiplayer.js`.
+- Added host-priority spawn order (host, then remaining players by join time).
+- Spawn slots map to corners: host top-left, 2nd top-right, 3rd bottom-left, 4th bottom-right.
+- Start flow now writes all player spawn states first, then sets room status to `in_game`.
+- Reason: clients were entering game before spawn writes landed, so multiple players started at fallback coordinates.
+
+Update: 2026-03-05 (Remote Smoothing Pass)
+- Added client-side render smoothing in src/game.js for remote players and remote bullets.
+- Added interpolation helpers and per-player render caches (remoteRenderState).
+- Smoothing is render-only and does not change host-authoritative hit logic (runHostAuthorityTick still uses getAllPlayersSafe()).
+- Reset render cache on game start to avoid stale remote transforms between matches.
+- Goal: reduce jitter from Firestore snapshot cadence while preserving existing authority model.
+
+Update: 2026-03-05 (HUD Stability + Validation)
+- Fixed HUD lives rendering in src/game.js using Unicode escapes (\u2764\uFE0F) and safe repeat clamp (Math.max(0, lives)).
+- Hardened updateHUD() with element guards (livesEl, scoreEl, waveEl) and a safe formatNum fallback when window.formatNumber is unavailable.
+- Verified syntax for all src/*.js files with node --check (all passing).
+- Multiplayer smoke status: remote smoothing + host authority flow + HUD all confirmed working in user test session.
+
+Update: 2026-03-05 (PvE Boss + Pacing Rework)
+- Added boss-wave support through `src/enemy.js` BossExtension layer:
+  - Boss appears every 10th wave (10, 20, 30, ...).
+  - Boss has movement, projectile patterns, contact damage, HP bar, and kill event payload (`kind: "boss"`, `wave`, `tier`).
+- Added boss rewards in `src/game.js` (`onEnemyKilled`):
+  - Boss kill grants scaled coins/xp/score and increments `totalBossKills` in localStorage.
+- Reworked special-enemy pacing in normal PvE waves (`src/enemy.js`):
+  - Snipers now start at wave 6 (not before), then chance-based.
+  - Orbitals now start at wave 4 (not before), then chance-based.
+  - Added anti-streak protection counters (`wavesSinceAnySpecial`, `wavesSinceSniper`, `wavesSinceOrbital`) so special enemies cannot disappear for long stretches.
+- Validation:
+  - `node --check` passes for `src/enemy.js`, `src/game.js`, and `src/waves.js`.
+
+Update: 2026-03-05 (PvP Websocket Deploy Status)
+- Local multiplayer tests completed with no errors reported.
+- Remaining deployment step: upgrade Render Web Service to a paid plan for stable always-on websocket sessions.
+- Keep Firebase scoped to PvE leaderboard only (no PvP transport dependency).
+
+Update: 2026-04-21 (Netlify WS Routing + Diagnostics)
+- Updated `src/multiplayer.js` websocket endpoint resolution order:
+  - `?ws=wss://...` query override (persisted)
+  - `window.MP_WS_URL` global override
+  - stored override in localStorage (`miniAsteroidsMpWsUrl`)
+  - same-origin for localhost/LAN
+  - Netlify fallback to `wss://mini-asteroids.onrender.com`
+- Added connect watchdog: if socket stays CONNECTING for 7s, lobby now shows:
+  - "Multiplayer server unreachable. Retrying..."
+- Why: static Netlify hosts do not run the websocket game server process; frontend must target a live backend URL.
+- Added endpoint label in multiplayer status text to show the exact WS host being used during connect/error/reconnect.
+
+Update: 2026-04-21 (Fresh Render Reset)
+- Removed hardcoded fallback dependency on deleted Render URL.
+- `src/multiplayer.js` now requires a valid WS URL override for Netlify sessions:
+  - `?ws=wss://<render-service>.onrender.com` (stored automatically)
+  - or `window.MP_WS_URL`.
+- Added `render.yaml` for a fresh Render web-service deploy.
+- Added `RENDER_SETUP.md` with step-by-step deploy and test flow.
