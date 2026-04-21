@@ -234,6 +234,8 @@
   const MENU_NAV_STICK_DEADZONE = 0.55;
   const MENU_NAV_INITIAL_MS = 210;
   const MENU_NAV_REPEAT_MS = 120;
+  const MENU_SCROLL_STICK_DEADZONE = 0.2;
+  const MENU_SCROLL_MAX_PX_PER_FRAME = 26;
   const menuPadState = {
     focusedEl: null,
     holdDir: "",
@@ -316,6 +318,58 @@
   function centerOf(el) {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function isScrollableElement(el) {
+    if (!el || !el.isConnected) return false;
+    const style = window.getComputedStyle(el);
+    if (!style) return false;
+    const overflowY = String(style.overflowY || "").toLowerCase();
+    const canScrollY = overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+    if (!canScrollY) return false;
+    return (el.scrollHeight - el.clientHeight) > 2;
+  }
+
+  function getMenuScrollTarget(root) {
+    if (!root) return null;
+
+    const focused = menuPadState.focusedEl;
+    if (focused && root.contains(focused)) {
+      let cur = focused;
+      while (cur) {
+        if (isScrollableElement(cur)) return cur;
+        if (cur === root) break;
+        cur = cur.parentElement;
+      }
+    }
+
+    const preferredIds = ["achievements-list", "leaderboard-list", "shop-screen", "multiplayer-screen"];
+    for (let i = 0; i < preferredIds.length; i++) {
+      const id = preferredIds[i];
+      const candidate = root.id === id ? root : root.querySelector("#" + id);
+      if (candidate && isScrollableElement(candidate)) return candidate;
+    }
+
+    if (isScrollableElement(root)) return root;
+
+    const nodes = root.querySelectorAll("*");
+    for (let i = 0; i < nodes.length; i++) {
+      if (isScrollableElement(nodes[i])) return nodes[i];
+    }
+
+    return null;
+  }
+
+  function applyMenuStickScroll(target, stickY) {
+    if (!target) return false;
+    const absY = Math.abs(stickY);
+    if (absY < MENU_SCROLL_STICK_DEADZONE) return false;
+
+    const before = target.scrollTop;
+    const intensity = Math.max(0, Math.min(1, (absY - MENU_SCROLL_STICK_DEADZONE) / (1 - MENU_SCROLL_STICK_DEADZONE)));
+    const step = (3 + intensity * MENU_SCROLL_MAX_PX_PER_FRAME) * (stickY > 0 ? 1 : -1);
+    target.scrollTop = before + step;
+    return Math.abs(target.scrollTop - before) > 0.1;
   }
 
   function pickDirectionalCandidate(items, current, dir) {
@@ -472,8 +526,9 @@
     menuPadState.prevButtons = Object.create(null);
   }
 
-  function readMenuDirection(pad) {
+  function readMenuDirection(pad, options) {
     if (!pad) return "";
+    const suppressVerticalStick = !!(options && options.suppressVerticalStick);
     if (buttonPressed(pad, 12)) return "up";
     if (buttonPressed(pad, 13)) return "down";
     if (buttonPressed(pad, 14)) return "left";
@@ -483,6 +538,7 @@
     const axY = Number(pad.axes && pad.axes[1]) || 0;
     if (Math.abs(axX) < MENU_NAV_STICK_DEADZONE && Math.abs(axY) < MENU_NAV_STICK_DEADZONE) return "";
     if (Math.abs(axX) > Math.abs(axY)) return axX < 0 ? "left" : "right";
+    if (suppressVerticalStick) return "";
     return axY < 0 ? "up" : "down";
   }
 
@@ -506,6 +562,7 @@
       return;
     }
 
+    const root = getActiveMenuRoot();
     const items = getMenuCandidates();
     if (!items.length) {
       clearMenuFocus();
@@ -513,7 +570,14 @@
       setMenuFocus(items[0]);
     }
 
-    const dir = readMenuDirection(pad);
+    const stickY = Number(pad.axes && pad.axes[1]) || 0;
+    const scrollTarget = getMenuScrollTarget(root);
+    const verticalStickScrollIntent = !!scrollTarget && Math.abs(stickY) >= MENU_SCROLL_STICK_DEADZONE;
+    if (verticalStickScrollIntent) {
+      applyMenuStickScroll(scrollTarget, stickY);
+    }
+
+    const dir = readMenuDirection(pad, { suppressVerticalStick: verticalStickScrollIntent });
     const now = Date.now();
     if (!dir) {
       menuPadState.holdDir = "";

@@ -156,3 +156,9 @@ Update: 2026-04-21 (Controller Navigation Across Menus)
 - Back actions: B/Circle or Back/Share.
 - Added smart "back" behavior for close buttons and shop confirm cancel flow.
 - Added controller focus highlight class `.gp-focus` in `styles.css`.
+
+Update: 2026-04-21 (Menu Stick Scroll)
+- Added analog vertical scrolling for menu screens with overflow content (achievements/shop/leaderboard containers).
+- Left stick up/down now scrolls active scroll containers smoothly.
+- While stick-scroll is active, vertical focus-stepping from stick input is suppressed to prevent accidental UI jumps.
+- D-pad navigation and confirm/back buttons remain unchanged.
