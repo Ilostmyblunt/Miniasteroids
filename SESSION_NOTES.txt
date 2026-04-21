@@ -131,3 +131,19 @@ Update: 2026-04-21 (Fresh Render Reset)
   - or `window.MP_WS_URL`.
 - Added `render.yaml` for a fresh Render web-service deploy.
 - Added `RENDER_SETUP.md` with step-by-step deploy and test flow.
+
+Update: 2026-04-21 (Low-Latency Multiplayer Tuning Pass)
+- Client publish cadence tuned faster:
+  - `src/multiplayer.js`: `LOCAL_PUBLISH_MIN_MS` reduced to 32ms.
+  - Publish signature now includes `vx`/`vy` so velocity changes are not deduped.
+- Game sync/render tuning:
+  - `src/game.js`: `MP_SYNC_MIN_MS` 35ms, `MP_BULLET_SYNC_MIN_MS` 60ms.
+  - Render delay lowered to 40ms (`MP_RENDER_DELAY_MS`).
+  - Extrapolation headroom raised (`MP_EXTRAPOLATE_MAX_MS` 220ms).
+  - Added remote teleport snap guard to reset interpolation history on large jumps.
+  - Local movement payload now includes `vx`/`vy` for better remote prediction.
+- Server pacing + transport tuning:
+  - `server/server.js`: broadcast min interval 25ms, maintenance tick 33ms.
+  - Compact/full snapshots now include player `vx`/`vy`.
+  - Incoming player patches sanitize numbers and clamp bullet payload size.
+  - WebSocket transport sets `setNoDelay(true)` and disables per-message deflate for lower latency overhead.

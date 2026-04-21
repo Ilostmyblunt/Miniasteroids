@@ -9,8 +9,8 @@ const KILL_TARGET = 10;
 const ROUND_DURATION_MS = 3 * 60 * 1000;
 const RESPAWN_MS = 2500;
 const SPAWN_INVINCIBLE_MS = 1800;
-const ROOM_BROADCAST_MIN_MS = 33;
-const ROOM_TICK_MS = 50;
+const ROOM_BROADCAST_MIN_MS = 25;
+const ROOM_TICK_MS = 33;
 const PLAYER_HIT_RADIUS = 15;
 const BULLET_ABSORB_TTL_MS = 2200;
 const SPAWN_POINTS = [
@@ -57,6 +57,34 @@ function safeName(raw, playerId) {
 
 function safeShipId(raw) {
   return String(raw || "classic").slice(0, 24);
+}
+
+function safeNum(raw, fallback = 0) {
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function safeInt(raw, fallback = 0) {
+  return Math.round(safeNum(raw, fallback));
+}
+
+function sanitizeBulletList(raw) {
+  const arr = Array.isArray(raw) ? raw : [];
+  const out = [];
+  const start = Math.max(0, arr.length - 20);
+  for (let i = start; i < arr.length; i++) {
+    const b = arr[i];
+    if (!b || !b.id) continue;
+    out.push({
+      id: String(b.id),
+      x: safeInt(b.x, 0),
+      y: safeInt(b.y, 0),
+      vx: safeNum(b.vx, 0),
+      vy: safeNum(b.vy, 0),
+      life: Math.max(0, Math.min(120, safeInt(b.life, 0)))
+    });
+  }
+  return out;
 }
 
 function send(ws, payload) {
@@ -160,6 +188,8 @@ function serializePlayerFull(p) {
     x: Number(p.x) || 0,
     y: Number(p.y) || 0,
     angle: Number(p.angle) || 0,
+    vx: Number(p.vx) || 0,
+    vy: Number(p.vy) || 0,
     lives: Number(p.lives) || 0,
     score: Number(p.score) || 0,
     kills: Number(p.kills) || 0,
@@ -182,6 +212,8 @@ function serializePlayerCompact(p) {
     x: Number(p.x) || 0,
     y: Number(p.y) || 0,
     angle: Number(p.angle) || 0,
+    vx: Number(p.vx) || 0,
+    vy: Number(p.vy) || 0,
     lives: Number(p.lives) || 0,
     score: Number(p.score) || 0,
     kills: Number(p.kills) || 0,
@@ -263,6 +295,8 @@ function attachClientToRoom(client, room) {
     x: 400,
     y: 300,
     angle: 0,
+    vx: 0,
+    vy: 0,
     lives: 4,
     score: 0,
     kills: 0,
@@ -371,7 +405,12 @@ function patchPlayer(target, patch) {
   const next = { ...target, ...patch, updatedAt: nowMs() };
   next.name = safeName(next.name, target.id);
   next.shipId = safeShipId(next.shipId);
-  next.bullets = Array.isArray(next.bullets) ? next.bullets : [];
+  next.x = safeNum(next.x, target.x || 0);
+  next.y = safeNum(next.y, target.y || 0);
+  next.angle = safeNum(next.angle, target.angle || 0);
+  next.vx = safeNum(next.vx, target.vx || 0);
+  next.vy = safeNum(next.vy, target.vy || 0);
+  next.bullets = sanitizeBulletList(next.bullets);
   return next;
 }
 
@@ -428,6 +467,8 @@ function applyHitInRoom(room, targetId, attackerId, bulletId, now) {
   const nextLives = Math.max(0, (Number(target.lives) || 0) - 1);
   target.lastHitBy = attacker.id;
   target.bullets = [];
+  target.vx = 0;
+  target.vy = 0;
   target.lives = nextLives;
   target.updatedAt = now;
 
@@ -500,6 +541,8 @@ function processRoomMaintenance(room, now) {
       x: sp.x,
       y: sp.y,
       angle: 0,
+      vx: 0,
+      vy: 0,
       lives: 4,
       respawnAt: 0,
       invincibleUntil: now + SPAWN_INVINCIBLE_MS,
@@ -550,6 +593,8 @@ function startMatch(client) {
       x: sp.x,
       y: sp.y,
       angle: 0,
+      vx: 0,
+      vy: 0,
       lives: 4,
       score: 0,
       kills: 0,
@@ -636,9 +681,13 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, perMessageDeflate: false });
 
 wss.on("connection", ws => {
+  if (ws._socket && typeof ws._socket.setNoDelay === "function") {
+    ws._socket.setNoDelay(true);
+  }
+
   const client = {
     ws,
     playerId: null,

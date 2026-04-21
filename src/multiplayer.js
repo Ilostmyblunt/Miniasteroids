@@ -35,7 +35,7 @@
       : "ws://localhost:10000"
   );
   const WS_URL = resolveWsUrl();
-  const LOCAL_PUBLISH_MIN_MS = 45;
+  const LOCAL_PUBLISH_MIN_MS = 32;
 
   const ui = {
     status: document.getElementById("mp-status"),
@@ -248,7 +248,9 @@
     const x = Math.round((Number(patch && patch.x) || 0) * 10) / 10;
     const y = Math.round((Number(patch && patch.y) || 0) * 10) / 10;
     const angle = Math.round((Number(patch && patch.angle) || 0) * 1000) / 1000;
-    return [x, y, angle, bulletSig].join(";");
+    const vx = Math.round((Number(patch && patch.vx) || 0) * 1000) / 1000;
+    const vy = Math.round((Number(patch && patch.vy) || 0) * 1000) / 1000;
+    return [x, y, angle, vx, vy, bulletSig].join(";");
   }
 
   function getRoomState() {

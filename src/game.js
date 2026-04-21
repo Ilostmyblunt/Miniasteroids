@@ -70,12 +70,13 @@ let mpLastBulletSyncMs = 0;
 let activeGamepadIndex = null;
 let lastGamepadConnected = null;
 let lastGamepadStatusLabel = "";
-const MP_SYNC_MIN_MS = 55;
-const MP_BULLET_SYNC_MIN_MS = 90;
+const MP_SYNC_MIN_MS = 35;
+const MP_BULLET_SYNC_MIN_MS = 60;
 const MP_SYNC_BULLET_LIMIT = 12;
-const MP_RENDER_DELAY_MS = 65;
-const MP_EXTRAPOLATE_MAX_MS = 140;
-const MP_HISTORY_LIMIT = 8;
+const MP_RENDER_DELAY_MS = 40;
+const MP_EXTRAPOLATE_MAX_MS = 220;
+const MP_HISTORY_LIMIT = 10;
+const MP_TELEPORT_SNAP_DIST = 180;
 const SERVER_AUTHORITATIVE_HITS = true;
 
 // ======================================================
@@ -206,6 +207,8 @@ function buildRemoteSnapshot(remote, ts) {
     x: sanitizeNumber(remote && remote.x, 400),
     y: sanitizeNumber(remote && remote.y, 300),
     angle: sanitizeNumber(remote && remote.angle, 0),
+    vx: sanitizeNumber(remote && remote.vx, 0),
+    vy: sanitizeNumber(remote && remote.vy, 0),
     bullets: (Array.isArray(remote && remote.bullets) ? remote.bullets : []).map((b, idx) => ({
       id: b && b.id ? String(b.id) : "idx_" + idx,
       x: sanitizeNumber(b && b.x, 0),
@@ -228,6 +231,8 @@ function interpolateRemoteSnapshot(prev, next, tMs) {
   const x = lerpNumber(a.x, b.x, t);
   const y = lerpNumber(a.y, b.y, t);
   const angle = lerpAngle(a.angle, b.angle, t);
+  const vx = lerpNumber(a.vx, b.vx, t);
+  const vy = lerpNumber(a.vy, b.vy, t);
 
   const aBullets = Object.create(null);
   for (let i = 0; i < a.bullets.length; i++) aBullets[a.bullets[i].id] = a.bullets[i];
@@ -246,20 +251,31 @@ function interpolateRemoteSnapshot(prev, next, tMs) {
     });
   }
 
-  return { x, y, angle, bullets };
+  return { x, y, angle, vx, vy, bullets };
 }
 
 function extrapolateRemoteSnapshot(last, prev, renderAtMs) {
   if (!last) return null;
   if (!prev || renderAtMs <= last.t) {
-    return { x: last.x, y: last.y, angle: last.angle, bullets: last.bullets.slice() };
+    return {
+      x: last.x,
+      y: last.y,
+      angle: last.angle,
+      vx: sanitizeNumber(last.vx, 0),
+      vy: sanitizeNumber(last.vy, 0),
+      bullets: last.bullets.slice()
+    };
   }
 
   const dt = Math.max(1, last.t - prev.t);
   const ex = Math.min(MP_EXTRAPOLATE_MAX_MS, Math.max(0, renderAtMs - last.t));
 
-  const vx = (last.x - prev.x) / dt;
-  const vy = (last.y - prev.y) / dt;
+  let vx = sanitizeNumber(last.vx, NaN);
+  let vy = sanitizeNumber(last.vy, NaN);
+  if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
+    vx = (last.x - prev.x) / dt;
+    vy = (last.y - prev.y) / dt;
+  }
   const angleVel = Math.atan2(Math.sin(last.angle - prev.angle), Math.cos(last.angle - prev.angle)) / dt;
 
   const frameScale = ex / (1000 / 60);
@@ -274,6 +290,8 @@ function extrapolateRemoteSnapshot(last, prev, renderAtMs) {
     x: last.x + vx * ex,
     y: last.y + vy * ex,
     angle: last.angle + angleVel * ex,
+    vx,
+    vy,
     bullets
   };
 }
@@ -300,6 +318,16 @@ function updateRemotePlayersRenderState(dtMs, multiplayerArena) {
     const history = Array.isArray(state.history) ? state.history : [];
     const sourceStamp = sanitizeNumber(remote && remote.updatedAt, 0);
     const snapshotStamp = sourceStamp > 0 ? sourceStamp : now;
+
+    const incomingX = sanitizeNumber(remote && remote.x, 400);
+    const incomingY = sanitizeNumber(remote && remote.y, 300);
+    const latestSnapshot = history.length ? history[history.length - 1] : null;
+    if (latestSnapshot) {
+      const teleportDistSq = distSq(latestSnapshot.x, latestSnapshot.y, incomingX, incomingY);
+      if (teleportDistSq > MP_TELEPORT_SNAP_DIST * MP_TELEPORT_SNAP_DIST) {
+        history.length = 0;
+      }
+    }
 
     if (!history.length || snapshotStamp > (state.lastSourceStamp || 0)) {
       history.push(buildRemoteSnapshot(remote, snapshotStamp));
@@ -336,6 +364,8 @@ function updateRemotePlayersRenderState(dtMs, multiplayerArena) {
       x: rendered.x,
       y: rendered.y,
       angle: rendered.angle,
+      vx: rendered.vx,
+      vy: rendered.vy,
       bullets: rendered.bullets
     });
   }
@@ -372,7 +402,9 @@ function syncMultiplayerState(force) {
   const payload = {
     x: Number(player.x.toFixed(1)),
     y: Number(player.y.toFixed(1)),
-    angle: Number(player.angle.toFixed(3))
+    angle: Number(player.angle.toFixed(3)),
+    vx: Number(player.vx.toFixed(3)),
+    vy: Number(player.vy.toFixed(3))
   };
 
   if (force || now - mpLastBulletSyncMs >= MP_BULLET_SYNC_MIN_MS || bullets.length === 0) {
